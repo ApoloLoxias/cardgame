@@ -78,7 +78,7 @@ CardPool = {
 			end
 			match[p].hand = match[p].hand - self.cost[1]
 			match[p].mana = match[p].mana - self.cost[2]
-			table.insert(match.board[player], Creature:new("M", "M"))
+			table.insert(match.board[player], Creature:new("M", "M", false))
 			match.board[player][#match.board[player]].mine = function(self)
 				self.tapped = true
 				match[p].mana = match[p].mana + 1
@@ -104,11 +104,14 @@ CardPool = {
 }
 
 Creature = {
-	new = function(self, power, toughness)
+	new = function(self, power, toughness, tapped)
+		if tapped == nil then
+			tapped = "sick"
+		end
 		local instance = {
 			power = power,
 			toughness = toughness,
-			tapped = false,
+			tapped = tapped,
 		}
 		setmetatable(instance, { __index = self })
 		return instance
@@ -118,6 +121,8 @@ Creature = {
 		local t
 		if self.tapped then
 			t = "tapped"
+		elseif self.tapped == "sick" then
+			t = "sick"
 		else
 			t = ""
 		end
@@ -162,8 +167,10 @@ Match = {
 			p1_board = p1_board .. "\n"
 			for _, creature in pairs(self.board[1]) do
 				p1_board = p1_board .. " " .. creature.power .. "/" .. creature.toughness
-				if creature.tapped then
+				if creature.tapped == "tapped" or creature.tapped == true then
 					p1_board = p1_board .. "T"
+				elseif creature.tapped == "sick" then
+					p1_board = p1_board .. "S"
 				else
 					p1_board = p1_board .. " "
 				end
@@ -247,7 +254,7 @@ Match = {
 			self.turn[2] = 1
 			self.turn[1] = self.turn[1] + 1
 			self.p1.hand = 1 + self.p1.hand
-			self.p2.cards = self.p1.cards - 1
+			self.p1.cards = self.p1.cards - 1
 		end
 		for _, board in ipairs(self.board) do
 			for i, creature in ipairs(board) do
@@ -327,28 +334,73 @@ dude7 = dudes[7]
 dude8 = dudes[8]
 dude9 = dudes[9]
 miner = CardPool.miner
+divination = CardPool.divination
 match:advance()
 
 function turn()
 	match:advance()
 	print(match:display())
 end
+
 function play(card)
 	local player = match.turn[2]
+	local p
+	if player == 1 then
+		p = "p1"
+	else
+		p = "p2"
+	end
+	if card.cost[1] > match[p].hand then
+		print("invalid play, not enough cards in hand")
+		return
+	elseif card.cost[2] > match[p].mana then
+		print("invalid play, not enough mana")
+		return
+	end
 	match:play(player, card)
 	print(match:display())
 end
+
 function attack(myId, theirId)
 	local me = match.turn[2]
 	local them
+	local p
 	if me == 1 then
 		them = 2
+		p = "p2"
 	else
 		them = 1
+		p = "p1"
 	end
-	match.board[me][myId]:attack(match.board[them][theirId])
+
+	local myCreature = match.board[me][myId] or nil
+	if myCreature == nil then
+		print("invalid move, I don't have a creature at chosen id")
+		return
+	end
+	if myCreature.tapped == true or myCreature.tapped == "sick" then
+		print("invalid move, can't attack with tapped creatures, nor with creatures summoned this turn")
+		return
+	end
+
+	local theirCreature
+	if theirId == nil then
+		theirCreature = match[p]
+	else
+		theirCreature = match.board[them][theirId] or nil
+	end
+	if theirCreature == nil then
+		print("invalid move, opponent has no creature at chosen id")
+		return
+	end
+	if myCreature.toughness == "M" or theirCreature.toughness == "M" then
+		print("invlaid move, miners can't participate in attacks")
+		return
+	end
+	match.board[me][myId]:attack(theirCreature)
 	print(match:display())
 end
+
 function mine()
 	local player = match.turn[2]
 	local p
